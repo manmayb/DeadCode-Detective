@@ -1,0 +1,57 @@
+name: Bug report
+description: Something crashes or behaves incorrectly
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report! Please check the [FAQ](../../docs/faq.md) and
+        [Limitations](../../docs/limitations.md) first. For a *false positive/negative*, use the
+        dedicated template instead.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `deadcode --version`
+      placeholder: deadcode-detective 0.4.0
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      placeholder: "3.12"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: macOS 14 / Ubuntu 24.04 / Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command run
+      render: bash
+      placeholder: deadcode scan --ignore tests/
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs. actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction
+      description: A tiny repo/file that triggers the issue is the most helpful thing you can provide.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output / traceback
+      render: text

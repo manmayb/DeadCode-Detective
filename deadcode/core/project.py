@@ -48,7 +48,17 @@ DEFAULT_IGNORE_GLOBS = (
 
 @dataclass
 class Project:
-    """Indexed view of a repository root."""
+    """An indexed, ignore-aware snapshot of a repository's files.
+
+    Built once per scan via :meth:`discover` and passed read-only to every plugin.
+    A suffix index (``_by_suffix``) lets plugins fetch files by extension in O(1),
+    which is the hot path for detectors that only care about ``.py`` or ``.tsx``.
+
+    Attributes:
+        root: Absolute, resolved repository root.
+        files: Every non-ignored file discovered.
+        ignore_patterns: User ignore patterns applied during the walk.
+    """
 
     root: Path
     files: list[Path] = field(default_factory=list)
@@ -62,6 +72,16 @@ class Project:
         *,
         ignore: list[str] | None = None,
     ) -> Project:
+        """Walk ``root`` and return a populated :class:`Project`.
+
+        Args:
+            root: Directory to index.
+            ignore: Extra gitignore-style patterns to apply on top of the
+                built-in directory/glob exclusions.
+
+        Returns:
+            A ``Project`` with ``files`` and the suffix index populated.
+        """
         root = root.resolve()
         project = cls(root=root, ignore_patterns=list(ignore or []))
         project._walk()
@@ -97,8 +117,11 @@ class Project:
             return str(path).replace("\\", "/")
 
     def _walk(self) -> None:
+        """Populate ``files`` and the suffix index via a pruned tree walk."""
         for dirpath_str, dirnames, filenames in os.walk(self.root):
             dirpath = Path(dirpath_str)
+            # Mutate dirnames in place so os.walk never descends into ignored
+            # trees (e.g. node_modules, .git) — far cheaper than filtering after.
             dirnames[:] = [
                 d for d in dirnames if not self._should_skip_dir(dirpath / d)
             ]
@@ -113,6 +136,15 @@ class Project:
                 self._by_suffix.setdefault(suffix, []).append(path)
 
     def files_with_extensions(self, extensions: list[str]) -> list[Path]:
+        """Return all indexed files matching any of ``extensions``.
+
+        Args:
+            extensions: Extensions with or without a leading dot; matched
+                case-insensitively.
+
+        Returns:
+            A sorted, de-duplicated list of matching paths.
+        """
         result: list[Path] = []
         for ext in extensions:
             key = ext if ext.startswith(".") else f".{ext}"
@@ -120,16 +152,24 @@ class Project:
         return sorted(set(result))
 
     def relative(self, path: Path) -> str:
+        """Return ``path`` as a POSIX string relative to the project root."""
         return self._rel(path)
 
     def read_text(self, path: Path) -> str | None:
+        """Read a file as UTF-8, or return ``None`` if it cannot be read.
+
+        Uses ``errors="replace"`` so malformed bytes never raise; returns ``None``
+        only on ``OSError`` (e.g. permissions, deleted mid-scan).
+        """
         try:
             return path.read_text(encoding="utf-8", errors="replace")
         except OSError:
             return None
 
     def line_count(self, path: Path) -> int:
+        """Count lines in a file for removable-LOC estimates (0 if unreadable)."""
         text = self.read_text(path)
         if text is None:
             return 0
+        # Count a trailing line that lacks a final newline.
         return text.count("\n") + (1 if text and not text.endswith("\n") else 0)

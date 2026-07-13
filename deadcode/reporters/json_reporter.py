@@ -9,6 +9,17 @@ from deadcode.core.models import ScanResult
 
 
 def render_json(result: ScanResult) -> str:
+    """Render a scan result as pretty-printed JSON.
+
+    This is the stable machine-readable contract consumed by the VS Code extension
+    and any scripting integration (schema documented in docs/reporters.md#json).
+
+    Args:
+        result: The finalized scan result.
+
+    Returns:
+        A JSON string (indent 2, trailing newline).
+    """
     payload = {
         "repository": str(result.root),
         "risk_score": result.risk_score,

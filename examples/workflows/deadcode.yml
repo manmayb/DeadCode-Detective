@@ -1,0 +1,37 @@
+# Example GitHub Actions workflow using the DeadCode Detective composite action.
+# Copy to .github/workflows/deadcode.yml in your repository.
+#
+# Assumes the action is available at ./.github/actions/deadcode-detective (vendored) — adjust
+# the `uses:` line if you consume it differently. See docs/github-action.md.
+name: DeadCode Detective
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write   # post the sticky PR comment
+      issues: write          # (comment API)
+    steps:
+      - uses: actions/checkout@v4
+
+      # Persist the content-based cache across runs so fresh checkouts still hit it.
+      - name: Cache DeadCode Detective scan data
+        uses: actions/cache@v4
+        with:
+          path: .deadcode_cache
+          key: deadcode-${{ runner.os }}-${{ hashFiles('**/*') }}
+          restore-keys: |
+            deadcode-${{ runner.os }}-
+
+      - name: Scan for dead code
+        uses: ./.github/actions/deadcode-detective
+        with:
+          path: "."
+          args: "--ignore tests/"
+          comment-on-pr: "true"

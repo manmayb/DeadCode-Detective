@@ -22,6 +22,16 @@ SAFE_FILE_KINDS = frozenset(
 
 @dataclass
 class FixAction:
+    """One file-level fix attempt (applied or skipped).
+
+    Attributes:
+        path: Project-relative path targeted.
+        kind: Finding kind that triggered the action.
+        deleted: True when the file was actually removed from disk.
+        dry_run: True when this was a preview-only run.
+        message: Human-readable outcome (refused, skipped, deleted, etc.).
+    """
+
     path: str
     kind: FindingKind
     deleted: bool
@@ -31,20 +41,39 @@ class FixAction:
 
 @dataclass
 class FixReport:
+    """Aggregate result of :func:`apply_safe_fixes`.
+
+    Attributes:
+        actions: Per-path fix attempts (including dry-run previews).
+        skipped: Symbol-level findings left untouched (never auto-deleted).
+    """
+
     actions: list[FixAction] = field(default_factory=list)
     skipped: list[Finding] = field(default_factory=list)
 
     @property
     def deleted_count(self) -> int:
+        """Count of actions that would delete or did delete a file."""
         return sum(1 for a in self.actions if a.deleted or a.dry_run)
 
     @property
     def applied_count(self) -> int:
+        """Count of files actually deleted (not dry-run)."""
         return sum(1 for a in self.actions if a.deleted)
 
 
 def safe_findings(result: ScanResult) -> list[Finding]:
-    """Findings eligible for safe file deletion."""
+    """Return findings eligible for safe whole-file deletion.
+
+    De-duplicates by path, preferring ``*_file`` kinds over component kinds when
+    both refer to the same path.
+
+    Args:
+        result: A completed scan result.
+
+    Returns:
+        At most one finding per path, all in :data:`SAFE_FILE_KINDS`.
+    """
     # Prefer one action per path (component + file duplicate unlikely)
     by_path: dict[str, Finding] = {}
     for finding in result.findings:
@@ -63,11 +92,19 @@ def apply_safe_fixes(
     dry_run: bool = True,
     kinds: set[FindingKind] | None = None,
 ) -> FixReport:
-    """
-    Delete unused files on disk.
+    """Delete unused files on disk (whole files only).
 
-    Default is dry-run. Symbol-level findings (functions, classes, env keys,
-    routes) are never modified — only whole files.
+    Symbol-level findings (functions, classes, routes, env keys) are never
+    modified. Paths that escape ``result.root`` are refused. Missing files are
+    skipped with a message rather than raising.
+
+    Args:
+        result: Scan whose findings may include deletable whole files.
+        dry_run: When ``True`` (default), preview actions without unlinking.
+        kinds: Optional subset of :data:`SAFE_FILE_KINDS` to allow.
+
+    Returns:
+        A :class:`FixReport` listing actions and symbol-level skips.
     """
     allowed = kinds or set(SAFE_FILE_KINDS)
     report = FixReport()

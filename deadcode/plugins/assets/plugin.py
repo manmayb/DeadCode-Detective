@@ -98,12 +98,29 @@ LIVE_CONFIG_DIRS = frozenset(
 
 
 class AssetsPlugin(Plugin):
+    """Detects unused images, SQL files, and orphaned JSON/YAML configs.
+
+    Builds a single text "reference corpus" from all source-ish files and flags
+    assets whose name/path never appears in it. Because matching is substring/regex
+    based, it can miss computed or hashed URLs — see
+    docs/detection-engine.md#assets-plugin.
+    """
+
     name = "assets"
 
     def supported_extensions(self) -> list[str]:
+        """Return the image, SQL, and config extensions this plugin scans."""
         return [*IMAGE_EXTENSIONS, *SQL_EXTENSIONS, *CONFIG_EXTENSIONS]
 
     def scan(self, project: Project) -> list[Finding]:
+        """Flag assets/configs never referenced in the project's text corpus.
+
+        Args:
+            project: Read-only indexed project.
+
+        Returns:
+            Unused image, SQL, and config-file findings.
+        """
         corpus = _build_reference_corpus(project)
         findings: list[Finding] = []
         findings.extend(self._unused_images(project, corpus))

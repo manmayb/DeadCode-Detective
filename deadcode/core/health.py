@@ -6,7 +6,9 @@ from dataclasses import dataclass
 
 from deadcode.core.models import FindingKind, ScanResult
 
-# Per-finding weight (higher = more debt)
+# Per-finding penalty weights (higher = more debt). Tuned so whole-file debt
+# dominates incidental noise — one unused Python file (4.0) costs 8x a duplicate
+# env key (0.5). Keep proportional to real remediation cost; see docs/health-score.md.
 KIND_WEIGHTS: dict[FindingKind, float] = {
     FindingKind.UNUSED_PYTHON_FILE: 4.0,
     FindingKind.UNUSED_JS_FILE: 3.5,
@@ -24,7 +26,16 @@ KIND_WEIGHTS: dict[FindingKind, float] = {
 
 @dataclass(frozen=True)
 class HealthScore:
-    """Numeric health plus letter grade and short summary."""
+    """Immutable result of a health computation.
+
+    Attributes:
+        score: Final 0–100 score.
+        grade: Letter grade (``A+`` … ``F``).
+        label: Word label (``Excellent`` … ``Critical``).
+        summary: One-line human summary.
+        deductions: Per-kind penalty totals plus a ``loc_debt`` entry, surfaced in
+            reports for transparency.
+    """
 
     score: int  # 0–100
     grade: str  # A+ … F
@@ -59,12 +70,15 @@ def compute_health(result: ScanResult, *, file_count: int | None = None) -> Heal
         deductions[key] = deductions.get(key, 0.0) + weight
 
     loc = result.stats.potential_loc_removed
-    loc_penalty = min(25.0, loc / 80.0)  # ~80 LOC → 1 point, capped
+    # ~80 removable lines cost 1 point, capped at 25 so a single huge file cannot
+    # dominate the score on its own.
+    loc_penalty = min(25.0, loc / 80.0)
     if loc_penalty:
         deductions["loc_debt"] = round(loc_penalty, 2)
         raw += loc_penalty
 
-    # Soften for large codebases
+    # Soften the penalty for large codebases: a handful of unused files in a
+    # 10k-file monorepo should not tank the score. Never scale below 35%.
     scale = 1.0
     if file_count and file_count > 100:
         scale = max(0.35, 100 / file_count)
@@ -92,6 +106,7 @@ def compute_health(result: ScanResult, *, file_count: int | None = None) -> Heal
 
 
 def _grade(score: int) -> tuple[str, str]:
+    """Map a 0–100 score to a ``(letter, label)`` pair."""
     if score >= 97:
         return "A+", "Excellent"
     if score >= 90:

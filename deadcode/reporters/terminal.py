@@ -34,6 +34,12 @@ def render_terminal(result: ScanResult, *, verbose: bool = False) -> str:
 
 
 def print_terminal(result: ScanResult, *, verbose: bool = False) -> None:
+    """Print the rich report directly to the real terminal.
+
+    Args:
+        result: The finalized scan result.
+        verbose: Show every finding and its reason instead of capping at 15/kind.
+    """
     console = Console()
     _print_report(console, result, verbose=verbose)
 

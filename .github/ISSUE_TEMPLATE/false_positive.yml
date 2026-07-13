@@ -1,0 +1,44 @@
+name: False positive / false negative
+description: A finding is wrong, or real dead code was missed
+title: "[detection] "
+labels: ["detection"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Detection is heuristic — see [detection-engine.md](../../docs/detection-engine.md) and
+        [limitations.md](../../docs/limitations.md). A minimal reproduction helps enormously.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Type
+      options:
+        - False positive (flagged but actually used)
+        - False negative (unused but not flagged)
+    validations:
+      required: true
+  - type: dropdown
+    id: plugin
+    attributes:
+      label: Plugin
+      options:
+        - python
+        - react (JS/TS)
+        - assets
+        - env
+        - not sure
+    validations:
+      required: true
+  - type: textarea
+    id: snippet
+    attributes:
+      label: Minimal code/asset that reproduces it
+      description: Include the definition and, for a false positive, how it is actually used.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: finding
+    attributes:
+      label: The finding reported (or expected)
+      placeholder: "unused_function: my_func() — No references found."

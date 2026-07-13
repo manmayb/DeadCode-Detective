@@ -1,0 +1,18 @@
+# Example .deadcodeignore (gitignore-style, one pattern per line).
+# Blank lines and lines starting with '#' are ignored.
+# See docs/configuration.md#ignore-matching-semantics-path_matches
+
+# Directory subtrees (trailing slash)
+tests/
+migrations/
+vendor/
+
+# Root-anchored (leading slash)
+/build
+
+# Globs (match path or basename)
+*.generated.ts
+*.min.js
+
+# Nested match
+**/__snapshots__

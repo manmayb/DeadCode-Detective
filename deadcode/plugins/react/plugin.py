@@ -19,14 +19,33 @@ JS_EXTENSIONS = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"]
 
 
 class ReactPlugin(Plugin):
-    """Covers JavaScript, TypeScript, and React component graphs."""
+    """Detects unused JavaScript/TypeScript/React modules via a regex parser.
+
+    Resolves relative (and ``@/``) imports against project files; anything never
+    imported and not an entry point is reported. This is the highest-risk plugin
+    for accuracy — no TypeScript compiler, limited alias support
+    (see docs/adr/0002-regex-js-parser.md).
+    """
 
     name = "react"
 
     def supported_extensions(self) -> list[str]:
+        """Return the JS/TS family extensions this plugin scans."""
         return list(JS_EXTENSIONS)
 
     def scan(self, project: Project) -> list[Finding]:
+        """Report JS/TS/React modules that nothing imports.
+
+        Builds the set of resolved import targets (plus ``package.json`` entry
+        files), then flags non-entry, non-test modules absent from that set —
+        as a React component when it looks like one, else a plain JS file.
+
+        Args:
+            project: Read-only indexed project.
+
+        Returns:
+            Unused React component and JS/TS file findings.
+        """
         files = project.files_with_extensions(JS_EXTENSIONS)
         # Skip declaration files and config-only noise
         files = [
@@ -127,7 +146,20 @@ def _is_test_or_story(rel: str) -> bool:
 
 
 def _package_declared_entrypoints(project: Project, all_files: set[Path]) -> set[Path]:
-    """Files referenced by package.json entry fields are loaded by tooling, not imports."""
+    """Resolve files referenced by ``package.json`` entry fields.
+
+    Fields like ``main``/``module``/``exports`` name files loaded by a bundler or
+    runtime rather than through an ``import`` statement, so they must be treated as
+    live entry points. Without this, e.g. a VS Code extension's ``main`` file is a
+    false positive.
+
+    Args:
+        project: The project (scanned for ``package.json`` files).
+        all_files: Candidate files used to resolve the declared paths.
+
+    Returns:
+        Resolved absolute paths that should count as entry points.
+    """
     entrypoints: set[Path] = set()
     for package_json in project.files:
         if package_json.name != "package.json":

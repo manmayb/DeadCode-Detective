@@ -9,7 +9,19 @@ from deadcode.reporters.terminal import KIND_LABELS
 
 
 def render_github(result: ScanResult) -> str:
-    """Markdown with GitHub workflow command annotations."""
+    """Render GitHub-flavored Markdown with workflow annotations.
+
+    Begins with the sticky-comment marker so the Action can update one comment in
+    place, and emits ``::warning file=…,line=…`` lines so findings surface inline
+    on the PR "Files changed" view (the Action also greps these to count findings).
+    Each finding kind is capped at 50 entries to keep comments readable.
+
+    Args:
+        result: The finalized scan result.
+
+    Returns:
+        Markdown text including workflow-command annotations.
+    """
     lines = [
         "## DeadCode Detective",
         "",

@@ -121,6 +121,19 @@ def looks_like_react_component(path: Path, source: str, exports: list[str]) -> b
 
 
 def parse_js_module(path: Path, source: str) -> JsModuleInfo:
+    """Parse one JS/TS file into a :class:`JsModuleInfo` via regex extraction.
+
+    Detects imports/exports, whether the file looks like a React component, and
+    whether it is an entry point (known filename, or a ``main``/``index`` stem).
+    This is intentionally shallow — see docs/parser-design.md for the trade-offs.
+
+    Args:
+        path: Path of the source file.
+        source: The file's text.
+
+    Returns:
+        A populated ``JsModuleInfo``.
+    """
     imports = extract_import_specifiers(source)
     exports = extract_exports(source)
     component_names = [n for n in exports if n and n[0].isupper()]
@@ -152,8 +165,9 @@ def resolve_js_import(
 ) -> Path | None:
     """Resolve a relative or alias-ish import to a project file."""
     if not specifier.startswith("."):
-        # Skip bare package imports (node_modules)
-        # Allow @/ alias as project-relative from common roots
+        # Bare specifiers (e.g. "react") resolve to node_modules, not project
+        # files, so they are ignored. The one alias we understand is "@/…", which
+        # we rebase onto the nearest conventional source root near the importer.
         if specifier.startswith("@/"):
             specifier = "./" + specifier[2:]
             # Resolve from project-ish roots near importer

@@ -17,7 +17,18 @@ else:
 
 @dataclass
 class Config:
-    """Merged configuration for a scan."""
+    """Effective, merged configuration for a single scan.
+
+    Values originate from ``.deadcodeignore``, the ``[tool.deadcode-detective]``
+    table in ``pyproject.toml``, and CLI flags (CLI wins). See docs/configuration.md.
+
+    Attributes:
+        ignore: Ignore patterns (de-duplicated, order preserved).
+        jobs: Worker count; ``0`` means auto-resolve.
+        cache: Whether the incremental cache is enabled.
+        cache_dir: Directory name for cache files.
+        fail_on_findings: If true, the CLI exits 1 when findings exist.
+    """
 
     ignore: list[str] = field(default_factory=list)
     jobs: int = 0  # 0 = auto
@@ -34,6 +45,21 @@ class Config:
         no_cache: bool = False,
         no_fail: bool = False,
     ) -> Config:
+        """Return a new ``Config`` with CLI overrides applied.
+
+        The receiver is left unmodified. Precedence rules: ``no_cache`` beats an
+        explicit ``cache`` value, and ``no_fail`` forces ``fail_on_findings`` off.
+
+        Args:
+            ignore: Extra ignore patterns appended before de-duplication.
+            jobs: Worker count override (``None`` keeps existing).
+            cache: Explicit cache toggle (``None`` keeps existing).
+            no_cache: If true, force the cache off regardless of ``cache``.
+            no_fail: If true, force ``fail_on_findings`` off.
+
+        Returns:
+            A new merged ``Config``.
+        """
         merged = Config(
             ignore=list(self.ignore),
             jobs=self.jobs,
@@ -43,7 +69,8 @@ class Config:
         )
         if ignore:
             merged.ignore.extend(ignore)
-        # de-dupe preserve order
+        # De-duplicate while preserving first-seen order so merged ignore lists
+        # from multiple sources stay stable and readable.
         seen: set[str] = set()
         unique: list[str] = []
         for item in merged.ignore:
@@ -132,7 +159,20 @@ def load_full_config(root: Path) -> Config:
 
 
 def path_matches(rel: str, pattern: str) -> bool:
-    """gitignore-ish match for a relative POSIX path."""
+    """Return whether a relative POSIX path matches a gitignore-ish pattern.
+
+    Supports the subset of gitignore semantics the tool relies on: trailing-slash
+    directory subtrees, leading-slash root anchoring, ``**`` globs, path/basename
+    globbing, and bare-name segment matching. See docs/configuration.md for the
+    full table.
+
+    Args:
+        rel: Project-relative path (``/`` or ``\\`` separators accepted).
+        pattern: A single ignore pattern.
+
+    Returns:
+        ``True`` if the path should be considered a match for the pattern.
+    """
     from fnmatch import fnmatch
 
     rel = rel.replace("\\", "/").lstrip("./")

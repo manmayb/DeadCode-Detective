@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <title>DeadCode Detective Report</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --fg: #e7ecf1;
+      --muted: #8b9aab;
+      --accent: #3db8a0;
+      --card: #1a222c;
+    }
+    body {
+      font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+      background: radial-gradient(ellipse at top, #1a2a32, var(--bg));
+      color: var(--fg);
+      margin: 0;
+      padding: 2.5rem;
+      line-height: 1.5;
+    }
+    h1 { color: var(--accent); letter-spacing: -0.02em; }
+    h2 { margin-top: 2rem; font-size: 1.1rem; }
+    .meta { color: var(--muted); }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 0.75rem;
+      margin: 1.5rem 0;
+    }
+    .stat {
+      background: var(--card);
+      padding: 1rem;
+      border-radius: 8px;
+    }
+    .stat .n { font-size: 1.6rem; font-weight: 700; color: var(--accent); }
+    .stat .l { color: var(--muted); font-size: 0.85rem; }
+    code { color: #9ecbff; }
+    .reason { color: var(--muted); font-size: 0.9rem; }
+    ul { padding-left: 1.2rem; }
+    li { margin: 0.5rem 0; }
+  </style>
+</head>
+<body>
+  <h1>DeadCode Detective</h1>
+  <p class="meta">Repository: <code>/path/to/sample_project</code></p>
+  <p class="meta">Health: <strong>70/100 (C)</strong>
+     · Risk: <strong>LOW</strong>
+     · Cleanup estimate: 28 minutes</p>
+  <div class="stats">
+    <div class="stat"><div class="n">2</div><div class="l">Python files</div></div>
+    <div class="stat"><div class="n">1</div><div class="l">React components</div></div>
+    <div class="stat"><div class="n">2</div><div class="l">Functions</div></div>
+    <div class="stat"><div class="n">1</div><div class="l">Classes</div></div>
+    <div class="stat"><div class="n">1</div><div class="l">FastAPI routes</div></div>
+    <div class="stat"><div class="n">2</div><div class="l">Images</div></div>
+    <div class="stat"><div class="n">2</div><div class="l">Env vars</div></div>
+    <div class="stat"><div class="n">1</div><div class="l">SQL files</div></div>
+    <div class="stat"><div class="n">18</div><div class="l">Potential LOC</div></div>
+  </div>
+  <h2>Unused Python Files (2)</h2><ul><li><strong>app/dead_routes.py</strong> <code>app/dead_routes.py</code><div class='reason'>No module imports found.</div></li>
+<li><strong>app/old_helper.py</strong> <code>app/old_helper.py</code><div class='reason'>No module imports found.</div></li></ul><h2>Unused Functions (2)</h2><ul><li><strong>orphan()</strong> <code>app/old_helper.py:4</code><div class='reason'>No references found.</div></li>
+<li><strong>unused_fn()</strong> <code>app/services.py:5</code><div class='reason'>No references found.</div></li></ul><h2>Unused Classes (1)</h2><ul><li><strong>OldManager</strong> <code>app/services.py:13</code><div class='reason'>No references found.</div></li></ul><h2>Unused FastAPI Routes (1)</h2><ul><li><strong>GET &quot;/old&quot; → old_endpoint()</strong> <code>app/dead_routes.py:7</code><div class='reason'>Router &#x27;orphan_router&#x27; does not appear to be mounted via include_router().</div></li></ul><h2>Unused React Components (1)</h2><ul><li><strong>OldButton</strong> <code>frontend/OldButton.tsx</code><div class='reason'>Never imported anywhere.</div></li></ul><h2>Unused Images (2)</h2><ul><li><strong>banner2.jpg</strong> <code>public/banner2.jpg</code><div class='reason'>Never referenced in code, CSS, HTML, or Markdown.</div></li>
+<li><strong>logo_old.png</strong> <code>public/logo_old.png</code><div class='reason'>Never referenced in code, CSS, HTML, or Markdown.</div></li></ul><h2>Unused SQL Files (1)</h2><ul><li><strong>queries/legacy.sql</strong> <code>queries/legacy.sql</code><div class='reason'>Never imported or executed from project sources.</div></li></ul><h2>Unused Config Files (1)</h2><ul><li><strong>config_old.json</strong> <code>config_old.json</code><div class='reason'>Never loaded or referenced anywhere.</div></li></ul><h2>Unused Env Variables (2)</h2><ul><li><strong>DATABASE_HOST</strong> <code>.env:3</code><div class='reason'>Defined in env file but never read via getenv/environ/process.env/import.meta.env.</div></li>
+<li><strong>UNUSED_SECRET</strong> <code>.env:4</code><div class='reason'>Defined in env file but never read via getenv/environ/process.env/import.meta.env.</div></li></ul><h2>Duplicate Env Variables (1)</h2><ul><li><strong>DATABASE_HOST ≈ DB_HOST</strong> <code>.env:3</code><div class='reason'>Potential duplicate environment variables: &#x27;DATABASE_HOST&#x27; and &#x27;DB_HOST&#x27;.</div></li></ul>
+</body>
+</html>
