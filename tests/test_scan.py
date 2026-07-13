@@ -54,6 +54,24 @@ def test_used_frontend_not_reported_as_unused_file(result):
     assert not any(p.endswith("App.tsx") for p in unused_js)
 
 
+def test_package_json_main_is_js_entrypoint(tmp_path: Path):
+    package = tmp_path / "vscode-extension"
+    package.mkdir()
+    (package / "package.json").write_text('{"main": "./extension.js"}\n', encoding="utf-8")
+    (package / "extension.js").write_text(
+        "exports.activate = function activate() {};\n",
+        encoding="utf-8",
+    )
+
+    result = Scanner(tmp_path, use_cache=False).scan()
+    unused_js = {
+        f.path
+        for f in result.findings
+        if f.kind in {FindingKind.UNUSED_JS_FILE, FindingKind.UNUSED_REACT_COMPONENT}
+    }
+    assert "vscode-extension/extension.js" not in unused_js
+
+
 def test_finds_unused_images(result):
     images = {f.name for f in result.findings if f.kind == FindingKind.UNUSED_IMAGE}
     assert "logo_old.png" in images

@@ -28,7 +28,7 @@ class ScanCache:
         if self._fingerprint is not None:
             return self._fingerprint
         h = hashlib.sha256()
-        h.update(b"deadcode-detective-v1\n")
+        h.update(b"deadcode-detective-v2-content\n")
         for path in sorted(files, key=lambda p: str(p)):
             try:
                 st = path.stat()
@@ -37,9 +37,9 @@ class ScanCache:
             rel = str(path.relative_to(self.root)).replace("\\", "/")
             h.update(rel.encode())
             h.update(b"\0")
-            h.update(str(st.st_mtime_ns).encode())
-            h.update(b"\0")
             h.update(str(st.st_size).encode())
+            h.update(b"\0")
+            h.update(_file_digest(path).encode())
             h.update(b"\n")
         self._fingerprint = h.hexdigest()
         return self._fingerprint
@@ -114,3 +114,14 @@ def _finding_from_dict(data: dict[str, Any]) -> Finding:
         plugin=data.get("plugin", ""),
         meta=data.get("meta") or {},
     )
+
+
+def _file_digest(path: Path) -> str:
+    h = hashlib.sha256()
+    try:
+        with path.open("rb") as f:
+            for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                h.update(chunk)
+    except OSError:
+        return ""
+    return h.hexdigest()
