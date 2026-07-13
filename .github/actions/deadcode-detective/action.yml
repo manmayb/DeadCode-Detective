@@ -46,7 +46,7 @@ runs:
       working-directory: ${{ github.workspace }}
       run: |
         set +e
-        deadcode scan "${{ inputs.path }}" --github --no-cache ${{ inputs.args }} | tee deadcode-report.md
+        deadcode scan "${{ inputs.path }}" --github ${{ inputs.args }} | tee deadcode-report.md
         status=${PIPESTATUS[0]}
         count=$(grep -c '^::warning ' deadcode-report.md || true)
         # Extract health from markdown line like **Health:** `82/100`

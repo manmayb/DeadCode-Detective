@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import os
+
 from deadcode.core.cache import ScanCache
 from deadcode.core.config import load_full_config, path_matches
 from deadcode.core.models import Finding, FindingKind
@@ -59,6 +61,15 @@ def test_cache_roundtrip(tmp_path: Path):
     loaded = cache.get_plugin("python", files)
     assert loaded is not None
     assert loaded[0].name == "unused()"
+
+    # CI checkouts rewrite mtimes; unchanged content should still hit cache.
+    stat = (tmp_path / "a.py").stat()
+    os.utime(
+        tmp_path / "a.py",
+        ns=(stat.st_atime_ns + 1_000_000_000, stat.st_mtime_ns + 1_000_000_000),
+    )
+    cache_with_new_mtime = ScanCache(tmp_path)
+    assert cache_with_new_mtime.get_plugin("python", files) is not None
 
     # Fingerprint changes invalidate
     (tmp_path / "a.py").write_text("def unused():\n    return 2\n", encoding="utf-8")

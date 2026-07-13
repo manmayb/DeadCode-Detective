@@ -188,9 +188,23 @@ class _PythonVisitor(ast.NodeVisitor):
                             router_name=owner,
                         )
                     )
-        # Definitions are not references — only loads / imports count
-        # Visit body for name usage but don't collect nested defs as top-level
+        # Definitions are not references — only loads / imports count. Defaults
+        # can wire callbacks/dependencies, e.g. Typer's callback=my_function.
         prev = self._class_stack
+        for default in [*node.args.defaults, *node.args.kw_defaults]:
+            if default is not None:
+                self.visit(default)
+        for arg in [*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs]:
+            if arg.annotation is not None:
+                self.visit(arg.annotation)
+        if node.args.vararg and node.args.vararg.annotation is not None:
+            self.visit(node.args.vararg.annotation)
+        if node.args.kwarg and node.args.kwarg.annotation is not None:
+            self.visit(node.args.kwarg.annotation)
+        if node.returns is not None:
+            self.visit(node.returns)
+
+        # Visit body for name usage but don't collect nested defs as top-level
         if is_method:
             self.generic_visit(node)
         else:

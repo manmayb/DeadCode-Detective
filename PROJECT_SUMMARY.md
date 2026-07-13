@@ -18,6 +18,21 @@ It is explicitly **not**:
 
 **Current maturity:** Alpha (`Development Status :: 3 - Alpha`). Packaging and surface area look productized (CLI, Action, VS Code), but analysis depth is still heuristic in places (especially JS/TS).
 
+### 1a. Competitor comparison
+
+The differentiation claim above is breadth across domains in one CLI. Depth per language is weaker than the specialists.
+
+| Feature | DeadCode Detective | vulture | ts-prune | knip |
+|---|---|---|---|---|
+| Python support | Yes (stdlib AST) | Yes (AST) | No | No |
+| JS/TS support | Yes (regex heuristic) | No | Yes (TS exports) | Yes (TS-aware) |
+| Assets / env support | Yes (images/SQL/config + env keys) | No | No | Partial (unused files/deps; not env keys) |
+| CI integration | Yes (composite Action + sticky PR comments) | Exit code (no official Action) | Exit code | Yes (CLI/CI exit codes) |
+| Editor integration | VS Code extension (dev install) | No | No | Unconfirmed |
+| Health score + grade | Yes (0–100 + letter) | No | No | No |
+
+Rows marked `Unconfirmed` were not verified against upstream docs in this pass.
+
 ---
 
 ## 2. Product surface (v0.4)
@@ -57,6 +72,8 @@ It is explicitly **not**:
 | Lint (declared) | **Ruff** config present |
 
 **Runtime deps are intentionally tiny:** `typer`, `rich`, (`tomli` on &lt;3.11). No tree-sitter, no LSP, no network calls at scan time.
+
+> **Concurrency caveat:** `ThreadPoolExecutor` only helps the I/O-bound part of a scan (file reads). The CPU-bound work (AST walks, regex matching) is serialized by Python's GIL, so extra `--jobs` yield little speedup on parse-heavy repos.
 
 ### Integrations
 
@@ -119,7 +136,7 @@ vscode-extension/      # diagnostics UI
 2. **`Plugin`** — contract: `supported_extensions()` + `scan(project) → list[Finding]`.
 3. **`Finding`** — typed enum (`FindingKind`) + path/line/reason/plugin/meta.
 4. **`Scanner`** — runs plugins (default up to `min(plugin_count, cpu, 4)` workers), merges findings, estimates removable LOC, computes health.
-5. **`ScanCache`** — SHA-256 fingerprint of `(relpath, mtime_ns, size)`; stores per-plugin JSON under `.deadcode_cache/`.
+5. **`ScanCache`** — SHA-256 fingerprint of `(relpath, size, content hash)`; stores per-plugin JSON under `.deadcode_cache/`.
 
 Builtin plugins (fixed order): **python → react → assets → env**.
 
@@ -212,7 +229,20 @@ flowchart LR
 - Separate coarse **risk** band: NONE / LOW / MEDIUM / HIGH from finding count + removable LOC.
 - Cleanup time estimate: heuristic `~2 min × findings` with floors.
 
-Weights favor whole-file debt (unused Python/JS files) over env duplicates.
+Weights favor whole-file debt (unused Python/JS files) over env duplicates. Top penalty weights (per finding, from `deadcode/core/health.py` `KIND_WEIGHTS`):
+
+| Finding kind | Weight |
+|---|---|
+| Unused Python file | 4.0 |
+| Unused JS file / React component | 3.5 |
+| Unused SQL file | 3.0 |
+| Unused FastAPI route | 2.5 |
+| Unused class / config file | 2.0 |
+| Unused function / image | 1.5 |
+| Unused env var | 1.0 |
+| Duplicate env var | 0.5 |
+
+So a single unused Python file (4.0) costs 8× a duplicate env key (0.5). LOC debt adds `min(25, LOC/80)`; large repos (`file_count > 100`) scale the total penalty down toward a 0.35 floor.
 
 ---
 
@@ -296,7 +326,9 @@ cache = true
 - Fixture: `tests/fixtures/sample_project` (mixed Python FastAPI + React + assets + `.env`).
 - Suites cover discovery, Python parser, end-to-end scan kinds, ignore/cache/parallel, health, fixer safety.
 - CI: pytest on 3.10 and 3.12.
-- Self-scan workflow exists with `--ignore tests/fixtures/ --no-fail`.
+- Coverage: **75%** line coverage (`pytest --cov=deadcode`, 35 tests). Weakest spots are the reporters (terminal/markdown/html) and `cli/main.py`, which are lightly tested.
+- Self-scan workflow exists with `--ignore tests/fixtures/`; it now runs without `--no-fail`.
+- **Self-scan is zero-finding clean.** Run against this repo it currently reports 0 findings, Health **100/100 (A+)**, risk NONE.
 
 Approx. **~3.5k LOC** Python in package + tests (compact for the feature set).
 
@@ -317,16 +349,18 @@ pytest
 - Minimal deps; fast install / CI-friendly.
 - Conservative fixer and exit-code semantics.
 - Multi-channel packaging early (CLI + Action + editor).
+- Strict self-scan now passes clean against the repo (0 findings, Health 100/100).
 
 ### Risks / gaps to discuss
 
 1. **JS/TS accuracy** — regex vs real parser / path aliases / framework conventions.
 2. **Python symbol liveness** — name-count vs import-graph / call-graph / reachability from entries.
 3. **False-positive cost in CI** — default fail-on-findings may be noisy until ignore rules mature.
-4. **Cache invalidation** — fingerprint uses mtime + size (content-only same-size edits are rare but possible).
-5. **No plugin API for third parties yet** — builtins only via `PluginManager`.
-6. **Alpha maturity** — treat docs/version as source of truth for release readiness.
-7. **VS Code** — not published; requires local CLI; no Language Server.
+4. **Cache persistence still matters in CI** — the fingerprint is now content-based (`relpath`, size, content hash), so fresh checkouts no longer invalidate on `mtime_ns`; runners still need `.deadcode_cache/` persisted (e.g. `actions/cache`) to get cross-run reuse.
+5. **GIL limits `--jobs` speedup** — `ThreadPoolExecutor` parallelizes plugins but the CPU-bound AST/regex work shares the GIL; more workers mainly help I/O (file reads), not parse time.
+6. **No plugin API for third parties yet** — builtins only via `PluginManager`.
+7. **Alpha maturity** — treat docs/version as source of truth for release readiness.
+8. **VS Code** — not published; requires local CLI; no Language Server.
 
 ### Open product questions
 

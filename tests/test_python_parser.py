@@ -23,3 +23,21 @@ class Thing:
     names = {f.name for f in info.functions}
     assert names == {"alive", "dead"}
     assert {c.name for c in info.classes} == {"Thing"}
+
+
+def test_parse_counts_function_default_references(tmp_path: Path):
+    src = '''
+import typer
+
+def version_callback(value: bool):
+    return value
+
+def main(
+    version: bool = typer.Option(False, callback=version_callback),
+):
+    pass
+'''
+    path = tmp_path / "cli.py"
+    path.write_text(src)
+    info = parse_python_module(tmp_path, path, src)
+    assert info.name_refs["version_callback"] == 1

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections import defaultdict
 from pathlib import Path
 
@@ -53,6 +54,7 @@ class ReactPlugin(Plugin):
                 resolved = resolve_js_import(mod.path, spec, files_by_stem, all_files)
                 if resolved is not None:
                     imported_targets.add(resolved.resolve())
+        package_entrypoints = _package_declared_entrypoints(project, all_files)
 
         findings: list[Finding] = []
 
@@ -64,6 +66,8 @@ class ReactPlugin(Plugin):
                 continue
 
             resolved = mod.path.resolve()
+            if resolved in package_entrypoints:
+                continue
             if resolved in imported_targets:
                 continue
 
@@ -120,3 +124,52 @@ def _is_test_or_story(rel: str) -> bool:
         return True
     name = Path(rel).name.lower()
     return name.endswith(".test.ts") or name.endswith(".test.tsx") or name.endswith(".spec.ts")
+
+
+def _package_declared_entrypoints(project: Project, all_files: set[Path]) -> set[Path]:
+    """Files referenced by package.json entry fields are loaded by tooling, not imports."""
+    entrypoints: set[Path] = set()
+    for package_json in project.files:
+        if package_json.name != "package.json":
+            continue
+        try:
+            data = json.loads(project.read_text(package_json) or "{}")
+        except json.JSONDecodeError:
+            continue
+
+        for value in _iter_package_entry_values(data):
+            if not isinstance(value, str) or not value:
+                continue
+            if not value.startswith((".", "/")):
+                value = f"./{value}"
+            resolved = resolve_js_import(package_json, value, {}, all_files)
+            if resolved is not None:
+                entrypoints.add(resolved.resolve())
+    return entrypoints
+
+
+def _iter_package_entry_values(data: dict) -> list[str]:
+    values: list[str] = []
+    for key in ("main", "module", "browser", "types", "typings"):
+        value = data.get(key)
+        if isinstance(value, str):
+            values.append(value)
+        elif isinstance(value, dict):
+            values.extend(v for v in value.values() if isinstance(v, str))
+
+    exports = data.get("exports")
+    if isinstance(exports, str):
+        values.append(exports)
+    elif isinstance(exports, dict):
+        values.extend(_flatten_export_values(exports))
+    return values
+
+
+def _flatten_export_values(value: dict) -> list[str]:
+    entries: list[str] = []
+    for item in value.values():
+        if isinstance(item, str):
+            entries.append(item)
+        elif isinstance(item, dict):
+            entries.extend(_flatten_export_values(item))
+    return entries
