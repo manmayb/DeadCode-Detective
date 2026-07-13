@@ -1,0 +1,3 @@
+# Ignore patterns for DeadCode Detective (gitignore-style)
+# tests/fixtures/
+*.pyc

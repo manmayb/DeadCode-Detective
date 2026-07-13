@@ -1,0 +1,52 @@
+{
+  "name": "deadcode-detective",
+  "displayName": "DeadCode Detective",
+  "description": "Highlight unused code and assets detected by DeadCode Detective",
+  "version": "0.4.0",
+  "publisher": "deadcode-detective",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["Linters", "Other"],
+  "activationEvents": [
+    "onCommand:deadcode.scan",
+    "workspaceContains:**/pyproject.toml",
+    "workspaceContains:**/package.json"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "deadcode.scan",
+        "title": "DeadCode Detective: Scan Workspace"
+      },
+      {
+        "command": "deadcode.clear",
+        "title": "DeadCode Detective: Clear Diagnostics"
+      }
+    ],
+    "configuration": {
+      "title": "DeadCode Detective",
+      "properties": {
+        "deadcode.command": {
+          "type": "string",
+          "default": "deadcode",
+          "description": "CLI command to run (must be on PATH)."
+        },
+        "deadcode.extraArgs": {
+          "type": "array",
+          "default": ["--no-fail", "--no-cache"],
+          "description": "Extra arguments passed to deadcode scan."
+        },
+        "deadcode.scanOnSave": {
+          "type": "boolean",
+          "default": false,
+          "description": "Re-scan the workspace when a file is saved."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "package": "echo 'Use vsce package when publishing'"
+  }
+}

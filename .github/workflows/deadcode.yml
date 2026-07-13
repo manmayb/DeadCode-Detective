@@ -1,0 +1,23 @@
+name: DeadCode Detective
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Scan for dead code
+        uses: ./.github/actions/deadcode-detective
+        with:
+          path: "."
+          args: "--ignore tests/fixtures/ --no-fail"
+          comment-on-pr: "true"
