@@ -10,6 +10,17 @@ from deadcode.reporters.terminal import KIND_LABELS
 
 
 def render_html(result: ScanResult) -> str:
+    """Render a scan result as a single self-contained HTML page.
+
+    All CSS is inlined and no external assets are referenced, so the output is safe
+    to publish as a CI artifact. All dynamic text is HTML-escaped.
+
+    Args:
+        result: The finalized scan result.
+
+    Returns:
+        A complete HTML document string.
+    """
     rows = []
     by_kind: dict[FindingKind, list] = defaultdict(list)
     for finding in result.findings:

@@ -52,5 +52,6 @@ dmypy.json
 # Project
 *.html
 !docs/**/*.html
+!examples/**/*.html
 deadcode-report.*
 .deadcode_cache/

@@ -9,6 +9,17 @@ from deadcode.reporters.terminal import KIND_LABELS
 
 
 def render_markdown(result: ScanResult) -> str:
+    """Render a scan result as a standalone Markdown document.
+
+    Includes metadata, a full summary table, and findings grouped by kind. Suitable
+    for archiving or pasting into issues.
+
+    Args:
+        result: The finalized scan result.
+
+    Returns:
+        Markdown text.
+    """
     lines = [
         "# DeadCode Detective Report",
         "",

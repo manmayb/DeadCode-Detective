@@ -1,0 +1,21 @@
+# Minimal CI gate without the composite action: install the CLI and fail on findings.
+# Copy to .github/workflows/deadcode-gate.yml in your repository.
+name: Dead code gate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  deadcode:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Once published to PyPI this becomes: pip install deadcode-detective
+      - run: pip install -e .
+      - name: Scan (exits 1 if dead code is found)
+        run: deadcode scan --ignore tests/

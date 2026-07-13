@@ -15,6 +15,25 @@ from deadcode.core.project import Project
 
 
 class Scanner:
+    """Coordinates a full repository scan.
+
+    The Scanner executes every registered plugin (serially or in parallel),
+    aggregates their findings, estimates removable lines of code, and finalizes a
+    :class:`~deadcode.core.models.ScanResult` with risk and health metrics. It is
+    the single entry point used by the CLI and by tests.
+
+    Collaborators:
+        - :class:`~deadcode.core.project.Project` for file discovery/indexing.
+        - :class:`~deadcode.core.plugin_manager.PluginManager` for the detectors.
+        - :class:`~deadcode.core.cache.ScanCache` for incremental reuse.
+        - :class:`~deadcode.core.config.Config` for merged settings.
+
+    Thread safety:
+        One ``Scanner`` drives one ``scan()`` call. Plugins run against a
+        read-only ``Project`` and must not share mutable state; results are
+        re-ordered to plugin registration order for determinism.
+    """
+
     def __init__(
         self,
         root: Path,
@@ -25,6 +44,16 @@ class Scanner:
         jobs: int | None = None,
         use_cache: bool | None = None,
     ) -> None:
+        """Build a scanner and resolve its effective configuration.
+
+        Args:
+            root: Repository (or subdirectory) to scan.
+            ignore: Extra ignore patterns, merged on top of file-based config.
+            plugins: Custom plugin registry; defaults to the builtins.
+            config: Base config; defaults to ``load_full_config(root)``.
+            jobs: Worker count; ``None``/``0`` means auto.
+            use_cache: Force cache on/off; ``None`` keeps the config value.
+        """
         self.root = root.resolve()
         base = config or load_full_config(self.root)
         self.config = base.merge_cli(
@@ -36,6 +65,12 @@ class Scanner:
         self.plugin_manager = plugins or PluginManager()
 
     def scan(self) -> ScanResult:
+        """Run all plugins and return a finalized :class:`ScanResult`.
+
+        Returns:
+            A ``ScanResult`` with findings, aggregate stats, risk band, cleanup
+            estimate, and health score already computed.
+        """
         project = Project.discover(self.root, ignore=self.config.ignore)
         result = ScanResult(root=project.root)
         cache = (
@@ -63,6 +98,13 @@ class Scanner:
         return result
 
     def _resolve_jobs(self, plugin_count: int) -> int:
+        """Decide how many worker threads to use.
+
+        An explicit positive ``jobs`` is honored verbatim. Otherwise the count
+        auto-resolves to ``min(plugin_count, cpu, 4)``: there are only a handful
+        of plugins and parsing is CPU-bound under the GIL, so more threads would
+        not help (see docs/performance.md).
+        """
         if self.config.jobs and self.config.jobs > 0:
             return self.config.jobs
         cpu = os.cpu_count() or 2
@@ -84,7 +126,8 @@ class Scanner:
             for future in as_completed(futures):
                 name = futures[future]
                 results[name] = future.result()
-        # Preserve plugin registration order
+        # Futures complete in arbitrary order; re-impose registration order so
+        # report output is deterministic regardless of thread scheduling.
         return [(p.name, results[p.name]) for p in plugins]
 
     def _run_plugin(
@@ -93,6 +136,11 @@ class Scanner:
         project: Project,
         cache: ScanCache | None,
     ) -> list[Finding]:
+        """Return a plugin's findings, using the cache when available.
+
+        On a cache hit the plugin is skipped entirely; on a miss it runs and its
+        result is written back keyed by the project fingerprint.
+        """
         if cache is not None:
             cached = cache.get_plugin(plugin.name, project.files)
             if cached is not None:
@@ -104,6 +152,12 @@ class Scanner:
 
     @staticmethod
     def _loc_for(project: Project, finding: Finding) -> int:
+        """Estimate removable lines for a finding.
+
+        Only whole-file findings contribute LOC (kinds ending in ``_file`` or
+        naming a component); symbol-level findings return 0 because deleting them
+        does not remove a whole file.
+        """
         if finding.kind.value.endswith("_file") or "component" in finding.kind.value:
             candidate = project.root / finding.path
             if candidate.is_file():

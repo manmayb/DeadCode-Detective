@@ -65,12 +65,32 @@ _FASTAPI_APP = re.compile(r"\b(\w+)\s*=\s*FastAPI\s*\(")
 
 
 class PythonPlugin(Plugin):
+    """Detects unused Python modules, functions, classes, and dead FastAPI routes.
+
+    Uses the stdlib ``ast`` (never imports the target). File-level detection is a
+    real import graph; symbol-level detection is a global name-reference count, so
+    it is intentionally approximate (see docs/detection-engine.md#python-plugin).
+    """
+
     name = "python"
 
     def supported_extensions(self) -> list[str]:
+        """Return ``['.py']`` — the Python source extension."""
         return [".py"]
 
     def scan(self, project: Project) -> list[Finding]:
+        """Parse all Python files and emit file/symbol/route findings.
+
+        Builds an import graph and a project-wide name-reference count, then
+        delegates to the three detectors. Modules with syntax errors are parsed
+        into empty models and skipped by the detectors.
+
+        Args:
+            project: Read-only indexed project.
+
+        Returns:
+            All Python findings (unused files, functions, classes, dead routes).
+        """
         py_files = project.files_with_extensions([".py"])
         modules: list[ModuleInfo] = []
         modules_by_name: dict[str, ModuleInfo] = {}
@@ -162,6 +182,9 @@ class PythonPlugin(Plugin):
                 continue
 
             for func in mod.functions:
+                # Allowlist framework entry points, dunders, pytest fixtures, and
+                # route handlers — these are "used" by machinery no static name
+                # count can see, so counting them would be pure false positives.
                 if func.name in ALWAYS_LIVE_FUNCTIONS:
                     continue
                 if func.name.startswith("__") and func.name.endswith("__"):
@@ -171,6 +194,7 @@ class PythonPlugin(Plugin):
                 if any(d in ROUTE_DECORATORS for d in func.decorators):
                     continue
 
+                # 0 load-references anywhere in the project ⇒ candidate unused.
                 if name_refs.get(func.name, 0) == 0:
                     findings.append(
                         Finding(
@@ -217,6 +241,9 @@ class PythonPlugin(Plugin):
             is_app_module = bool(app_names) or mod.is_entry_point
 
             for route in mod.routes:
+                # A route is "live" if its decorator owner is the local FastAPI
+                # app, or a router that is mounted somewhere via include_router().
+                # Anything else looks unreachable from the app graph.
                 router = route.router_name
                 if router in app_names:
                     continue

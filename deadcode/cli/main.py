@@ -25,6 +25,11 @@ app = typer.Typer(
 
 
 def _version_callback(value: bool) -> None:
+    """Eager ``--version`` handler: print the version and exit.
+
+    Wired via Typer's ``callback=`` (an indirect reference the Python parser now
+    counts, so this function is not flagged as unused).
+    """
     if value:
         typer.echo(f"deadcode-detective {__version__}")
         raise typer.Exit()

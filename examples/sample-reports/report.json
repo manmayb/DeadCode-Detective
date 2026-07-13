@@ -1,0 +1,167 @@
+{
+  "repository": "/path/to/sample_project",
+  "risk_score": "LOW",
+  "health": {
+    "score": 70,
+    "grade": "C",
+    "label": "Fair",
+    "summary": "14 finding(s), ~18 LOC removable. Health 70/100 (C)."
+  },
+  "estimated_cleanup_minutes": 28,
+  "plugins_run": [
+    "python",
+    "react",
+    "assets",
+    "env"
+  ],
+  "stats": {
+    "unused_python_files": 2,
+    "unused_react_components": 1,
+    "unused_js_files": 0,
+    "unused_images": 2,
+    "unused_functions": 2,
+    "unused_classes": 1,
+    "unused_fastapi_routes": 1,
+    "unused_env_variables": 2,
+    "duplicate_env_variables": 1,
+    "unused_sql_files": 1,
+    "unused_config_files": 1,
+    "potential_loc_removed": 18
+  },
+  "findings": [
+    {
+      "kind": "unused_python_file",
+      "name": "app/dead_routes.py",
+      "path": "app/dead_routes.py",
+      "line": null,
+      "reason": "No module imports found.",
+      "plugin": "python",
+      "meta": {}
+    },
+    {
+      "kind": "unused_python_file",
+      "name": "app/old_helper.py",
+      "path": "app/old_helper.py",
+      "line": null,
+      "reason": "No module imports found.",
+      "plugin": "python",
+      "meta": {}
+    },
+    {
+      "kind": "unused_function",
+      "name": "orphan()",
+      "path": "app/old_helper.py",
+      "line": 4,
+      "reason": "No references found.",
+      "plugin": "python",
+      "meta": {}
+    },
+    {
+      "kind": "unused_function",
+      "name": "unused_fn()",
+      "path": "app/services.py",
+      "line": 5,
+      "reason": "No references found.",
+      "plugin": "python",
+      "meta": {}
+    },
+    {
+      "kind": "unused_class",
+      "name": "OldManager",
+      "path": "app/services.py",
+      "line": 13,
+      "reason": "No references found.",
+      "plugin": "python",
+      "meta": {}
+    },
+    {
+      "kind": "unused_fastapi_route",
+      "name": "GET \"/old\" \u2192 old_endpoint()",
+      "path": "app/dead_routes.py",
+      "line": 7,
+      "reason": "Router 'orphan_router' does not appear to be mounted via include_router().",
+      "plugin": "python",
+      "meta": {
+        "method": "GET",
+        "route_path": "/old"
+      }
+    },
+    {
+      "kind": "unused_react_component",
+      "name": "OldButton",
+      "path": "frontend/OldButton.tsx",
+      "line": null,
+      "reason": "Never imported anywhere.",
+      "plugin": "react",
+      "meta": {}
+    },
+    {
+      "kind": "unused_image",
+      "name": "banner2.jpg",
+      "path": "public/banner2.jpg",
+      "line": null,
+      "reason": "Never referenced in code, CSS, HTML, or Markdown.",
+      "plugin": "assets",
+      "meta": {}
+    },
+    {
+      "kind": "unused_image",
+      "name": "logo_old.png",
+      "path": "public/logo_old.png",
+      "line": null,
+      "reason": "Never referenced in code, CSS, HTML, or Markdown.",
+      "plugin": "assets",
+      "meta": {}
+    },
+    {
+      "kind": "unused_sql_file",
+      "name": "queries/legacy.sql",
+      "path": "queries/legacy.sql",
+      "line": null,
+      "reason": "Never imported or executed from project sources.",
+      "plugin": "assets",
+      "meta": {}
+    },
+    {
+      "kind": "unused_config_file",
+      "name": "config_old.json",
+      "path": "config_old.json",
+      "line": null,
+      "reason": "Never loaded or referenced anywhere.",
+      "plugin": "assets",
+      "meta": {}
+    },
+    {
+      "kind": "unused_env_var",
+      "name": "DATABASE_HOST",
+      "path": ".env",
+      "line": 3,
+      "reason": "Defined in env file but never read via getenv/environ/process.env/import.meta.env.",
+      "plugin": "env",
+      "meta": {}
+    },
+    {
+      "kind": "unused_env_var",
+      "name": "UNUSED_SECRET",
+      "path": ".env",
+      "line": 4,
+      "reason": "Defined in env file but never read via getenv/environ/process.env/import.meta.env.",
+      "plugin": "env",
+      "meta": {}
+    },
+    {
+      "kind": "duplicate_env_var",
+      "name": "DATABASE_HOST \u2248 DB_HOST",
+      "path": ".env",
+      "line": 3,
+      "reason": "Potential duplicate environment variables: 'DATABASE_HOST' and 'DB_HOST'.",
+      "plugin": "env",
+      "meta": {
+        "keys": [
+          "DATABASE_HOST",
+          "DB_HOST"
+        ]
+      }
+    }
+  ]
+}

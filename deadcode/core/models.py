@@ -9,6 +9,14 @@ from typing import Any
 
 
 class FindingKind(str, Enum):
+    """Enumerates every category of dead-code finding the tool can emit.
+
+    Inherits from ``str`` so members serialize directly to their string value in
+    JSON and can be compared against raw strings. The value is the stable public
+    identifier used in reports, the JSON schema, and cache files, so existing
+    members must not be renamed without a compatibility bump.
+    """
+
     UNUSED_PYTHON_FILE = "unused_python_file"
     UNUSED_FUNCTION = "unused_function"
     UNUSED_CLASS = "unused_class"
@@ -24,6 +32,21 @@ class FindingKind(str, Enum):
 
 @dataclass(frozen=True)
 class Finding:
+    """A single dead-code result produced by a plugin.
+
+    Findings are immutable (``frozen=True``) so they can be safely shared across
+    threads during parallel scanning and de-duplicated in sets.
+
+    Attributes:
+        kind: The category of finding (drives weighting, labels, and safe-fix).
+        name: Human-facing display name (e.g. ``"my_func()"`` or a relative path).
+        path: Project-relative POSIX path the finding refers to.
+        reason: Short human explanation of why it was flagged.
+        line: 1-based line number when applicable, else ``None``.
+        plugin: Name of the plugin that produced the finding.
+        meta: Free-form extra data (e.g. HTTP method for routes).
+    """
+
     kind: FindingKind
     name: str
     path: str
@@ -34,6 +57,7 @@ class Finding:
 
     @property
     def location(self) -> str:
+        """Return ``path:line`` when a line is known, otherwise just ``path``."""
         if self.line is not None:
             return f"{self.path}:{self.line}"
         return self.path
@@ -41,6 +65,12 @@ class Finding:
 
 @dataclass
 class ScanStats:
+    """Aggregate per-kind counters plus a running removable-LOC total.
+
+    Populated incrementally via :meth:`bump` as findings are added, and rendered
+    verbatim in every report's summary table.
+    """
+
     unused_python_files: int = 0
     unused_react_components: int = 0
     unused_js_files: int = 0
@@ -55,6 +85,14 @@ class ScanStats:
     potential_loc_removed: int = 0
 
     def bump(self, kind: FindingKind, loc: int = 0) -> None:
+        """Increment the counter for ``kind`` and add ``loc`` removable lines.
+
+        Args:
+            kind: The finding kind to count. Unknown kinds increment no counter
+                but still contribute their (non-negative) ``loc``.
+            loc: Estimated removable lines of code for this finding; negatives
+                are clamped to 0.
+        """
         mapping = {
             FindingKind.UNUSED_PYTHON_FILE: "unused_python_files",
             FindingKind.UNUSED_REACT_COMPONENT: "unused_react_components",
@@ -76,6 +114,25 @@ class ScanStats:
 
 @dataclass
 class ScanResult:
+    """The complete outcome of a scan: findings, stats, risk, and health.
+
+    A ``ScanResult`` is assembled by the :class:`~deadcode.core.scanner.Scanner`
+    (findings added via :meth:`add`) and then scored once via :meth:`finalize`.
+    Reporters consume it read-only.
+
+    Attributes:
+        root: Absolute path of the scanned repository.
+        findings: All findings in plugin-registration order.
+        stats: Aggregate counters (see :class:`ScanStats`).
+        risk_score: Coarse band — ``NONE`` / ``LOW`` / ``MEDIUM`` / ``HIGH``.
+        estimated_cleanup_minutes: Rough remediation-time heuristic.
+        plugins_run: Names of plugins that executed, in order.
+        health_score: 0–100 score from :func:`~deadcode.core.health.compute_health`.
+        health_grade: Letter grade (``A+`` … ``F``).
+        health_label: Word label (``Excellent`` … ``Critical``).
+        health_summary: One-line human summary.
+    """
+
     root: Path
     findings: list[Finding] = field(default_factory=list)
     stats: ScanStats = field(default_factory=ScanStats)
@@ -88,12 +145,30 @@ class ScanResult:
     health_summary: str = ""
 
     def add(self, finding: Finding, loc: int = 0) -> None:
+        """Append a finding and update the aggregate stats.
+
+        Args:
+            finding: The finding to record.
+            loc: Estimated removable lines of code for this finding.
+        """
         self.findings.append(finding)
         self.stats.bump(finding.kind, loc)
 
     def finalize(self, *, file_count: int | None = None) -> None:
+        """Compute the risk band, cleanup estimate, and health score.
+
+        Must be called once after all findings are added. Risk and cleanup are
+        derived from the finding count and removable LOC; health is delegated to
+        :func:`~deadcode.core.health.compute_health`.
+
+        Args:
+            file_count: Total files discovered, used to soften the health penalty
+                for large repositories. ``None`` disables that softening.
+        """
         total = len(self.findings)
         loc = self.stats.potential_loc_removed
+        # Risk bands widen with both finding count and removable LOC so a few big
+        # files and many tiny ones can both escalate severity.
         if total == 0:
             self.risk_score = "NONE"
             self.estimated_cleanup_minutes = 0

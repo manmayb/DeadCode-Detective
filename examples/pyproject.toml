@@ -1,0 +1,21 @@
+# Example configuration for DeadCode Detective.
+# Copy the [tool.deadcode-detective] table into your project's pyproject.toml.
+# See docs/configuration.md for every option.
+
+[tool.deadcode-detective]
+# Paths to exclude from scanning (gitignore-style; merged with .deadcodeignore and --ignore).
+ignore = [
+    "tests/",
+    "migrations/",
+    "**/generated/",
+]
+
+# Parallel plugin workers. 0 = auto (min of plugin count, CPU count, 4).
+jobs = 4
+
+# Incremental content-based cache. Persist .deadcode_cache/ in CI to benefit across runs.
+cache = true
+cache_dir = ".deadcode_cache"
+
+# Exit non-zero when findings exist (the default). Set false to make scans non-blocking.
+fail_on_findings = true

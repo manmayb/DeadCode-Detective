@@ -81,6 +81,11 @@ FASTAPI_ROUTE_DECORATORS = frozenset(
 
 
 def module_name_from_path(root: Path, path: Path) -> str:
+    """Derive a dotted module name from a file path relative to ``root``.
+
+    ``pkg/sub/__init__.py`` becomes ``pkg.sub``; ``pkg/mod.py`` becomes
+    ``pkg.mod``. Paths outside ``root`` fall back to their own parts.
+    """
     try:
         rel = path.relative_to(root)
     except ValueError:
@@ -121,8 +126,18 @@ def _call_path_arg(node: ast.Call) -> str | None:
 
 
 class _PythonVisitor(ast.NodeVisitor):
+    """Walks a module AST to populate a :class:`ModuleInfo`.
+
+    Records imports, top-level definitions, FastAPI-style routes, and — crucially —
+    a ``name_refs`` counter incremented on every *load* of a name. That counter is
+    what powers unused-symbol detection; definitions deliberately do not count as
+    references to themselves.
+    """
+
     def __init__(self, info: ModuleInfo) -> None:
+        """Bind the visitor to the ``ModuleInfo`` it fills in."""
         self.info = info
+        # Tracks class nesting so top-level defs are separated from methods.
         self._class_stack: list[str] = []
 
     def visit_Import(self, node: ast.Import) -> None:
@@ -188,8 +203,10 @@ class _PythonVisitor(ast.NodeVisitor):
                             router_name=owner,
                         )
                     )
-        # Definitions are not references — only loads / imports count. Defaults
-        # can wire callbacks/dependencies, e.g. Typer's callback=my_function.
+        # Definitions are not references — only loads / imports count. But default
+        # values, annotations, and return types can *reference* other symbols
+        # (e.g. Typer's `callback=my_function`), so we visit them explicitly to
+        # avoid flagging those referenced symbols as unused.
         prev = self._class_stack
         for default in [*node.args.defaults, *node.args.kw_defaults]:
             if default is not None:
@@ -245,6 +262,20 @@ class _PythonVisitor(ast.NodeVisitor):
 
 
 def parse_python_module(root: Path, path: Path, source: str) -> ModuleInfo:
+    """Parse one Python source file into a :class:`ModuleInfo`.
+
+    A syntax error is captured as ``has_syntax_error=True`` on an otherwise empty
+    model rather than raised, so one bad file never aborts a scan. Modules that
+    create a FastAPI app or mount routers are marked as entry points.
+
+    Args:
+        root: Repository root (for computing the dotted module name).
+        path: Path of the source file.
+        source: The file's text.
+
+    Returns:
+        A populated ``ModuleInfo``.
+    """
     info = ModuleInfo(
         path=path,
         module_name=module_name_from_path(root, path),
